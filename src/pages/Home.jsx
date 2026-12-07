@@ -144,20 +144,22 @@ export const Home = () => {
     { icon: <Clock className="w-5 h-5 text-blue-600" />, title: 'SLA Guaranteed', desc: 'All requests are bound by time-mandate SLA with automatic escalation.', proofTitle: 'Service commitment proof', proofs: ['Time-bound service resolution', 'Auto escalation system', 'Deadline enforcement', 'Department accountability'] },
     { icon: <Activity className="w-5 h-5 text-blue-600" />, title: 'Real-Time Tracking', desc: 'Live WebSocket updates keep you informed at every stage.', proofTitle: 'Transparency proof', proofs: ['WebSocket live updates', 'Status checkpoints', 'Push notifications', 'Real-time progress logs'] },
     { icon: <Layers className="w-5 h-5 text-blue-600" />, title: 'Multi-Department', desc: 'Electricity, Water, Gas, Waste & General — all on one platform.', proofTitle: 'Coverage proof', proofs: ['Electricity', 'Water', 'Gas', 'Waste Management', 'Civic Complaints'] },
-    { icon: <Globe className="w-5 h-5 text-blue-600" />, title: '12 Languages', desc: 'Available in Hindi, English, and 10 other regional languages.', proofTitle: 'Accessibility proof', proofs: [
-      { label: 'Hindi', code: 'hi' },
-      { label: 'English', code: 'en' },
-      { label: 'Kannada', code: 'kn' },
-      { label: 'Tamil', code: 'ta' },
-      { label: 'Telugu', code: 'te' },
-      { label: 'Bengali', code: 'bn' },
-      { label: 'Marathi', code: 'mr' },
-      { label: 'Gujarati', code: 'gu' },
-      { label: 'Punjabi', code: 'pa' },
-      { label: 'Malayalam', code: 'ml' },
-      { label: 'Urdu', code: 'ur' },
-      { label: 'Odia', code: 'or' }
-    ] },
+    {
+      icon: <Globe className="w-5 h-5 text-blue-600" />, title: '12 Languages', desc: 'Available in Hindi, English, and 10 other regional languages.', proofTitle: 'Accessibility proof', proofs: [
+        { label: 'Hindi', code: 'hi' },
+        { label: 'English', code: 'en' },
+        { label: 'Kannada', code: 'kn' },
+        { label: 'Tamil', code: 'ta' },
+        { label: 'Telugu', code: 'te' },
+        { label: 'Bengali', code: 'bn' },
+        { label: 'Marathi', code: 'mr' },
+        { label: 'Gujarati', code: 'gu' },
+        { label: 'Punjabi', code: 'pa' },
+        { label: 'Malayalam', code: 'ml' },
+        { label: 'Urdu', code: 'ur' },
+        { label: 'Odia', code: 'or' }
+      ]
+    },
     { icon: <Award className="w-5 h-5 text-blue-600" />, title: 'ISO 27001', desc: 'Certified data security and privacy standards compliant.', proofTitle: 'Security proof', proofs: ['End-to-end encryption', 'Secure data storage', 'Audit logs', 'Compliance monitoring', 'Privacy-first architecture'] },
   ];
 
@@ -434,8 +436,8 @@ export const Home = () => {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {steps.map((step, idx) => (
-            <div 
-              key={step.n} 
+            <div
+              key={step.n}
               className="gov-card p-5 relative overflow-visible step-popup-container cursor-pointer step-popup-trigger"
               onClick={() => setActiveStepPopup(activeStepPopup === step.n ? null : step.n)}
             >
@@ -454,12 +456,11 @@ export const Home = () => {
                   <ArrowRight className="w-5 h-5 text-blue-300" />
                 </div>
               )}
-              <div 
-                className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                  activeStepPopup === step.n 
-                    ? 'max-h-[500px] opacity-100 mt-4 pt-4 border-t border-slate-200' 
+              <div
+                className={`overflow-hidden transition-all duration-300 ease-in-out ${activeStepPopup === step.n
+                    ? 'max-h-[500px] opacity-100 mt-4 pt-4 border-t border-slate-200'
                     : 'max-h-0 opacity-0 mt-0 pt-0 border-transparent'
-                }`}
+                  }`}
               >
                 <h6 className="text-sm font-semibold text-slate-900 mb-2">Workflow Details</h6>
                 <ul className="space-y-2">
@@ -491,8 +492,8 @@ export const Home = () => {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {whyPoints.map(pt => (
-            <div 
-              key={pt.title} 
+            <div
+              key={pt.title}
               className="gov-card p-5 relative overflow-visible cursor-pointer why-popup-trigger transition-all hover:shadow-md"
               onClick={() => setActiveWhyPopup(activeWhyPopup === pt.title ? null : pt.title)}
             >
@@ -505,13 +506,12 @@ export const Home = () => {
                   <p className="text-xs text-slate-500 leading-relaxed">{pt.desc}</p>
                 </div>
               </div>
-              
-              <div 
-                className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                  activeWhyPopup === pt.title 
-                    ? 'max-h-[500px] opacity-100 mt-4 pt-4 border-t border-slate-200' 
+
+              <div
+                className={`overflow-hidden transition-all duration-300 ease-in-out ${activeWhyPopup === pt.title
+                    ? 'max-h-[500px] opacity-100 mt-4 pt-4 border-t border-slate-200'
                     : 'max-h-0 opacity-0 mt-0 pt-0 border-transparent'
-                }`}
+                  }`}
               >
                 <h6 className="text-sm font-semibold text-slate-900 mb-2">{pt.proofTitle}</h6>
                 <ul className="space-y-2">
@@ -520,8 +520,8 @@ export const Home = () => {
                     const text = isLang ? item.label : item;
                     const isActive = isLang && language === item.code;
                     return (
-                      <li 
-                        key={i} 
+                      <li
+                        key={i}
                         className={`flex items-start gap-2 text-xs leading-snug ${isLang ? 'cursor-pointer hover:text-blue-600 transition-colors' : ''} ${isActive ? 'font-semibold text-blue-700' : 'text-slate-600'}`}
                         onClick={isLang ? (e) => { e.stopPropagation(); changeLanguage(item.code); } : undefined}
                       >
@@ -671,11 +671,11 @@ export const Home = () => {
             </div>
             <div className="p-3 bg-white rounded-lg border border-blue-100 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02]">
               <span className="text-[10px] font-bold text-gray-400 uppercase">Officer (Electricity)</span>
-              <div className="text-xs font-mono font-bold text-gray-800 mt-1">officer.elec@suvidha.gov.in <br/> Pass: officer123</div>
+              <div className="text-xs font-mono font-bold text-gray-800 mt-1">officer.elec@suvidha.gov.in <br /> Pass: officer999</div>
             </div>
             <div className="p-3 bg-white rounded-lg border border-blue-100 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02]">
               <span className="text-[10px] font-bold text-gray-400 uppercase">Super Admin</span>
-              <div className="text-xs font-mono font-bold text-gray-800 mt-1">admin@suvidha.gov.in <br/> Pass: admin123</div>
+              <div className="text-xs font-mono font-bold text-gray-800 mt-1">admin@suvidha.gov.in <br /> Pass: admin999</div>
             </div>
           </div>
         </div>
@@ -705,8 +705,8 @@ export const Home = () => {
             </div>
             <div className="grid grid-cols-2 gap-3">
               {archModules.map((u, i) => (
-                <div 
-                  key={u.label} 
+                <div
+                  key={u.label}
                   className={`rounded-xl p-3.5 text-sm cursor-pointer hover:bg-white/10 transition-colors arch-popup-trigger relative overflow-visible ${i === 4 ? 'col-span-2' : ''}`}
                   style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)' }}
                   onClick={() => setActiveArchPopup(activeArchPopup === u.label ? null : u.label)}
@@ -717,12 +717,11 @@ export const Home = () => {
                   </div>
                   <span className="text-[10px]" style={{ color: '#93C5FD' }}>{u.sub}</span>
 
-                  <div 
-                    className={`overflow-hidden transition-all duration-300 ease-in-out ${
-                      activeArchPopup === u.label 
-                        ? 'max-h-[800px] opacity-100 border-t border-white/20 mt-3 pt-3' 
+                  <div
+                    className={`overflow-hidden transition-all duration-300 ease-in-out ${activeArchPopup === u.label
+                        ? 'max-h-[800px] opacity-100 border-t border-white/20 mt-3 pt-3'
                         : 'max-h-0 opacity-0 mt-0 pt-0 border-transparent'
-                    }`}
+                      }`}
                   >
                     <div className="space-y-3">
                       {u.sections.map(sec => (
@@ -805,8 +804,8 @@ export const Home = () => {
               href: 'mailto:grievance-suvidha@nic.in'
             }
           ].map(c => (
-            <a 
-              key={c.title} 
+            <a
+              key={c.title}
               href={c.href}
               target={c.target || '_self'}
               rel={c.target === '_blank' ? 'noopener noreferrer' : undefined}

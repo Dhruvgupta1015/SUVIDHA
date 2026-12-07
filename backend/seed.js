@@ -36,7 +36,7 @@ const seedData = async () => {
     const admin = await User.create({
       name: "Chief Admin Commissioner",
       email: "admin@suvidha.gov.in",
-      password: "admin123",
+      password: "admin999",
       role: "admin",
       department: "General Administration"
     });
@@ -47,35 +47,35 @@ const seedData = async () => {
       {
         name: "Amit Shah (EE)",
         email: "officer.elec@suvidha.gov.in",
-        password: "officer123",
+        password: "officer999",
         role: "officer",
         department: "Electricity Department"
       },
       {
         name: "S. Krishnan (BWSSB)",
         email: "officer.water@suvidha.gov.in",
-        password: "officer123",
+        password: "officer999",
         role: "officer",
         department: "Water Department"
       },
       {
         name: "Ramanathan K. (GAIL)",
         email: "officer.gas@suvidha.gov.in",
-        password: "officer123",
+        password: "officer999",
         role: "officer",
         department: "Gas Department"
       },
       {
         name: "Vikram Seth (BBMP)",
         email: "officer.waste@suvidha.gov.in",
-        password: "officer123",
+        password: "officer999",
         role: "officer",
         department: "Waste Management"
       },
       {
         name: "Priyanka Sen (Nodal Officer)",
         email: "officer.gen@suvidha.gov.in",
-        password: "officer123",
+        password: "officer999",
         role: "officer",
         department: "General Administration"
       }

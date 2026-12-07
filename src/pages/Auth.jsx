@@ -105,9 +105,9 @@ export const Auth = () => {
 
   const handleQuickPrefill = (type) => {
     setErrorMsg('');
-    if (type === 'admin') { setLoginType('staff'); setEmail('admin@suvidha.gov.in'); setPassword('admin123'); }
-    else if (type === 'elec_officer') { setLoginType('staff'); setEmail('officer.elec@suvidha.gov.in'); setPassword('officer123'); }
-    else if (type === 'water_officer') { setLoginType('staff'); setEmail('officer.water@suvidha.gov.in'); setPassword('officer123'); }
+    if (type === 'admin') { setLoginType('staff'); setEmail('admin@suvidha.gov.in'); setPassword('admin999'); }
+    else if (type === 'elec_officer') { setLoginType('staff'); setEmail('officer.elec@suvidha.gov.in'); setPassword('officer999'); }
+    else if (type === 'water_officer') { setLoginType('staff'); setEmail('officer.water@suvidha.gov.in'); setPassword('officer999'); }
     else if (type === 'citizen_user') { setLoginType('citizen'); setMobile('9876543210'); setOtpSent(false); setOtpVal(''); }
   };
 
@@ -171,7 +171,7 @@ export const Auth = () => {
                 <p className="text-sm text-gray-500 mt-1">Loading your secure dashboard…</p>
               </div>
               <div className="flex gap-1 mt-1">
-                {[0,1,2].map(i => (
+                {[0, 1, 2].map(i => (
                   <div key={i} className="w-2 h-2 rounded-full bg-green-400 animate-bounce-slow" style={{ animationDelay: `${i * 0.15}s` }} />
                 ))}
               </div>
@@ -183,22 +183,20 @@ export const Auth = () => {
               <div className="grid grid-cols-2 gap-1.5 p-1.5 bg-gray-100 border border-gray-200 rounded-xl">
                 <button
                   onClick={() => { setLoginType('citizen'); setErrorMsg(''); }}
-                  className={`flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-bold transition ${
-                    loginType === 'citizen'
+                  className={`flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-bold transition ${loginType === 'citizen'
                       ? 'bg-blue-600 text-white shadow-sm'
                       : 'text-gray-600 hover:text-gray-900 hover:bg-white'
-                  }`}
+                    }`}
                 >
                   <Smartphone className="w-4 h-4" />
                   Citizen Login
                 </button>
                 <button
                   onClick={() => { setLoginType('staff'); setErrorMsg(''); }}
-                  className={`flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-bold transition ${
-                    loginType === 'staff'
+                  className={`flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-bold transition ${loginType === 'staff'
                       ? 'bg-blue-600 text-white shadow-sm'
                       : 'text-gray-600 hover:text-gray-900 hover:bg-white'
-                  }`}
+                    }`}
                 >
                   <Building2 className="w-4 h-4" />
                   Official Login
@@ -403,8 +401,8 @@ export const Auth = () => {
 
             <div className="mt-4 p-3 bg-blue-50 border border-blue-100 rounded-xl text-[11px] text-gray-600 leading-relaxed">
               <strong className="text-gray-800">Default passwords:</strong><br />
-              Staff / Officer → <code className="bg-white px-1.5 py-0.5 rounded border border-gray-200 text-blue-700 font-mono">officer123</code>&nbsp;|&nbsp;
-              Admin → <code className="bg-white px-1.5 py-0.5 rounded border border-gray-200 text-blue-700 font-mono">admin123</code>
+              Staff / Officer → <code className="bg-white px-1.5 py-0.5 rounded border border-gray-200 text-blue-700 font-mono">officer999</code>&nbsp;|&nbsp;
+              Admin → <code className="bg-white px-1.5 py-0.5 rounded border border-gray-200 text-blue-700 font-mono">admin999</code>
             </div>
           </div>
 
