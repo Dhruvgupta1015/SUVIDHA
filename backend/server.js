@@ -17,7 +17,7 @@ import logger from './utils/logger.js';
 
 // Configurations
 import connectDB from './config/db.js';
-import { initRedis, createRedisClient, getRedis } from './config/redis.js';
+import { initRedis, createRedisClient, getRedis, isMockRedis, getRedisStatus } from './config/redis.js';
 import { initCloudinary } from './config/cloudinary.js';
 import { initSMS } from './services/smsService.js';
 
@@ -33,6 +33,66 @@ const __dirname = path.dirname(__filename);
 
 // Load environment variables
 dotenv.config();
+
+// Global process error handlers — log clearly and avoid silent crashes
+process.on('unhandledRejection', (reason, promise) => {
+  const errMsg = reason instanceof Error ? reason.stack || reason.message : String(reason);
+  logger.error(`[Process] Unhandled Rejection: ${errMsg}`, { promise: String(promise) });
+  if (process.env.SENTRY_DSN) {
+    Sentry.captureException(reason instanceof Error ? reason : new Error(String(reason)));
+  }
+});
+
+process.on('uncaughtException', (err) => {
+  logger.error(`[Process] Uncaught Exception: ${err?.stack || err?.message || err}`);
+  if (process.env.SENTRY_DSN) {
+    Sentry.captureException(err);
+  }
+});
+
+// Validate required & recommended environment variables at startup
+const validateEnv = () => {
+  const isProd = process.env.NODE_ENV === 'production';
+  const requiredVars = ['MONGO_URI', 'JWT_SECRET'];
+  const missingRequired = requiredVars.filter((key) => !process.env[key]);
+
+  if (missingRequired.length > 0) {
+    missingRequired.forEach((key) => {
+      const msg = `[Startup Env] Missing REQUIRED environment variable: ${key}`;
+      if (isProd) {
+        logger.error(msg);
+      } else {
+        logger.warn(`${msg} (falling back to local dev default)`);
+      }
+    });
+  } else {
+    logger.info('[Startup Env] All required environment variables (MONGO_URI, JWT_SECRET) are present.');
+  }
+
+  if (!process.env.REDIS_URL && !process.env.REDIS_URI) {
+    logger.warn('[Startup Env] Missing Redis URL: neither REDIS_URL nor REDIS_URI is set (using in-memory fallback).');
+  }
+
+  if (!process.env.ALLOWED_ORIGINS) {
+    logger.warn('[Startup Env] ALLOWED_ORIGINS is not set — CORS will allow all origins.');
+  }
+
+  const optionalVars = [
+    'CLOUDINARY_CLOUD_NAME',
+    'CLOUDINARY_API_KEY',
+    'CLOUDINARY_API_SECRET',
+    'TWILIO_ACCOUNT_SID',
+    'TWILIO_AUTH_TOKEN',
+    'TWILIO_PHONE_NUMBER',
+    'SENTRY_DSN'
+  ];
+  const missingOptional = optionalVars.filter((key) => !process.env[key]);
+  if (missingOptional.length > 0) {
+    logger.warn(`[Startup Env] Missing optional environment variables: ${missingOptional.join(', ')}`);
+  }
+};
+
+validateEnv();
 
 // Establish Mongoose Database Connection
 connectDB();
@@ -158,40 +218,51 @@ app.get('/', (req, res) => {
   });
 });
 
-// Health check endpoint with advanced telemetry
+// Health check endpoint with advanced telemetry (always returns 200 and reports Redis status)
 app.get('/health', async (req, res) => {
   let dbLatency = 0;
   let redisLatency = 0;
   let redisStatus = 'DISCONNECTED';
-  
+  let redisError = null;
+  const redisMeta = getRedisStatus();
+
   // Measure DB Ping
   if (mongoose.connection.readyState === 1) {
     const dbStart = process.hrtime();
     try {
-      await mongoose.connection.db.admin().ping();
+      await Promise.race([
+        mongoose.connection.db.admin().ping(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('DB ping timeout')), 3000))
+      ]);
       const dbDiff = process.hrtime(dbStart);
       dbLatency = (dbDiff[0] * 1e3 + dbDiff[1] * 1e-6).toFixed(2);
-    } catch (e) {}
+    } catch (e) {
+      logger.warn(`[Health] DB ping failed: ${e.message}`);
+    }
   }
 
-  // Measure Redis Ping
+  // Measure Redis Ping without hanging if Redis is down
   const redis = getRedis();
-  if (redis) {
+  if (isMockRedis()) {
+    redisStatus = 'MOCK_FALLBACK';
+  } else if (redis) {
     const rdStart = process.hrtime();
     try {
-      // MockRedis doesn't have ping, so we check for it
-      if (typeof redis.ping === 'function') {
-        await redis.ping();
-      } else {
-        await redis.setEx('health_ping', 1, 'ok');
-      }
+      await Promise.race([
+        typeof redis.ping === 'function' ? redis.ping() : redis.setEx('health_ping', 1, 'ok'),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Redis ping timeout')), 3000))
+      ]);
       const rdDiff = process.hrtime(rdStart);
       redisLatency = (rdDiff[0] * 1e3 + rdDiff[1] * 1e-6).toFixed(2);
       redisStatus = 'CONNECTED';
-    } catch (e) {}
+    } catch (e) {
+      redisStatus = 'DISCONNECTED';
+      redisError = e.message;
+      logger.warn(`[Health] Redis ping failed: ${e.message}`);
+    }
   }
 
-  osUtils.cpuUsage((v) => {
+  const sendHealthPayload = (cpuPercent) => {
     const memTotal = os.totalmem();
     const memFree = os.freemem();
     const memUsed = memTotal - memFree;
@@ -207,15 +278,29 @@ app.get('/health', async (req, res) => {
         heapUsed: (process.memoryUsage().heapUsed / 1024 / 1024).toFixed(2) + ' MB',
         percent: memPercent
       },
-      cpu: (v * 100).toFixed(2),
+      cpu: cpuPercent,
       dbStatus: mongoose.connection.readyState === 1 ? 'CONNECTED' : 'DISCONNECTED',
       dbLatency,
       redisStatus,
       redisLatency,
+      redis: {
+        status: redisStatus,
+        connected: redisStatus === 'CONNECTED',
+        mode: redisMeta.mode,
+        clientState: redisMeta.status,
+        latency: redisLatency,
+        ...(redisError ? { error: redisError } : {})
+      },
       socketsCount: io.engine.clientsCount,
       avgApiLatency: apiMetrics.getAverage()
     });
-  });
+  };
+
+  try {
+    osUtils.cpuUsage((v) => sendHealthPayload((v * 100).toFixed(2)));
+  } catch (e) {
+    sendHealthPayload('0.00');
+  }
 });
 
 // Catch-all 404 Route handler
@@ -272,21 +357,22 @@ setInterval(async () => {
     });
   }
 
-  const redis = getRedis();
-  try {
-    if (typeof redis.ping === 'function') {
-      await redis.ping();
-    } else {
-      await redis.setEx('watchdog_ping', 1, 'ok');
+  if (!isMockRedis()) {
+    const redis = getRedis();
+    try {
+      await Promise.race([
+        typeof redis.ping === 'function' ? redis.ping() : redis.setEx('watchdog_ping', 1, 'ok'),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Redis watchdog ping timeout')), 3000))
+      ]);
+    } catch (err) {
+      logger.critical(`[Watchdog] Redis disconnected: ${err.message}`);
+      if (process.env.SENTRY_DSN) Sentry.captureMessage('Redis connection lost', 'fatal');
+      io.emit('urgentAlert', { 
+        message: `Redis Cache Connection Lost! Platform may slow down.`, 
+        priority: 'High', 
+        time: new Date().toLocaleTimeString() 
+      });
     }
-  } catch (err) {
-    logger.critical(`[Watchdog] Redis disconnected!`);
-    if (process.env.SENTRY_DSN) Sentry.captureMessage('Redis connection lost', 'fatal');
-    io.emit('urgentAlert', { 
-      message: `Redis Cache Connection Lost! Platform may slow down.`, 
-      priority: 'High', 
-      time: new Date().toLocaleTimeString() 
-    });
   }
 }, 30000); // Check every 30 seconds
 

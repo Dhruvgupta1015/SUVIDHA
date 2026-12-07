@@ -24,7 +24,7 @@ const generateToken = (payload) => {
  */
 export const requestOtp = async (req, res) => {
   try {
-    const { mobile } = req.body;
+    const { mobile } = req.body || {};
 
     if (!mobile || !/^\d{10}$/.test(mobile)) {
       return res.status(400).json({ success: false, message: 'Please provide a valid 10-digit mobile number' });
@@ -57,8 +57,9 @@ export const requestOtp = async (req, res) => {
       demoOtp: generatedOtp // Kept for hackathon fallback purposes
     });
   } catch (error) {
+    logger.error(`[Auth] requestOtp failed: ${error?.stack || error?.message || error}`);
     if (process.env.SENTRY_DSN) Sentry.captureException(error);
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error?.message || 'Internal server error during login' });
   }
 };
 
@@ -69,7 +70,7 @@ export const requestOtp = async (req, res) => {
  */
 export const verifyOtp = async (req, res) => {
   try {
-    const { mobile, otp, name, aadhaar } = req.body;
+    const { mobile, otp, name, aadhaar } = req.body || {};
 
     if (!mobile || !otp) {
       return res.status(400).json({ success: false, message: 'Mobile and OTP fields are mandatory' });
@@ -92,7 +93,7 @@ export const verifyOtp = async (req, res) => {
       if (attempts > 3) {
         await redis.del(otpKey); // Invalidate OTP completely
         logger.warn(`[Auth] Brute force OTP attempt blocked for mobile: ${mobile}`);
-        req.app.get('io').emit('urgentAlert', {
+        req.app.get('io')?.emit('urgentAlert', {
           message: `Suspicious activity: Repeated failed OTP attempts for ${mobile}.`,
           priority: 'High',
           time: new Date().toLocaleTimeString()
@@ -148,8 +149,9 @@ export const verifyOtp = async (req, res) => {
       }
     });
   } catch (error) {
+    logger.error(`[Auth] verifyOtp failed: ${error?.stack || error?.message || error}`);
     if (process.env.SENTRY_DSN) Sentry.captureException(error);
-    return res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error?.message || 'Internal server error during OTP verification' });
   }
 };
 
@@ -160,7 +162,7 @@ export const verifyOtp = async (req, res) => {
  */
 export const staffLogin = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
     const emailClean = email?.trim().toLowerCase();
     const passwordClean = password?.trim();
@@ -188,7 +190,7 @@ export const staffLogin = async (req, res) => {
     if (passwordClean !== user.password) {
       logger.warn(`[Auth] Failed staff login attempt for: ${emailClean}`);
       if (user.role === 'admin') {
-        req.app.get('io').emit('urgentAlert', {
+        req.app.get('io')?.emit('urgentAlert', {
           message: `Suspicious activity: Failed login attempt on Admin account ${emailClean}.`,
           priority: 'High',
           time: new Date().toLocaleTimeString()
@@ -222,10 +224,11 @@ export const staffLogin = async (req, res) => {
     });
 
   } catch (error) {
+    logger.error(`[Auth] staffLogin failed: ${error?.stack || error?.message || error}`);
     if (process.env.SENTRY_DSN) Sentry.captureException(error);
     return res.status(500).json({
       success: false,
-      message: error.message
+      message: error?.message || 'Internal server error during staff login'
     });
   }
 };

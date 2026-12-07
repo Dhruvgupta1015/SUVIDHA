@@ -1,9 +1,66 @@
 import Redis from 'ioredis';
 import * as Sentry from '@sentry/node';
+import logger from '../utils/logger.js';
+
+const REDIS_CONNECT_TIMEOUT_MS = 5000;
+const REDIS_COMMAND_TIMEOUT_MS = 5000;
+const MAX_REDIS_RETRIES = 5;
+
+const getRedisUrl = () => process.env.REDIS_URL || process.env.REDIS_URI || '';
+
+const maskRedisUrl = (url) => {
+  try {
+    const parsed = new URL(url);
+    if (parsed.password) parsed.password = '***';
+    return parsed.toString();
+  } catch {
+    return '[invalid-redis-url]';
+  }
+};
+
+const createRedisOptions = () => ({
+  connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
+  commandTimeout: REDIS_COMMAND_TIMEOUT_MS,
+  maxRetriesPerRequest: 2,
+  retryStrategy: (times) => {
+    if (times > MAX_REDIS_RETRIES) {
+      logger.error(`[Redis] Max retry limit (${MAX_REDIS_RETRIES}) reached. Stopping reconnect attempts.`);
+      return null;
+    }
+    const delay = Math.min(times * 500, 2000);
+    logger.warn(`[Redis] Reconnecting attempt ${times}/${MAX_REDIS_RETRIES} in ${delay}ms...`);
+    return delay;
+  }
+});
+
+const attachRedisListeners = (client, label = 'Primary') => {
+  client.on('connect', () => {
+    logger.info(`[Redis:${label}] Connected to Redis cache`);
+  });
+
+  client.on('ready', () => {
+    logger.info(`[Redis:${label}] Client ready to accept commands`);
+  });
+
+  client.on('error', (err) => {
+    // Always handle 'error' so ioredis never crashes the Node process
+    logger.error(`[Redis:${label}] Client error: ${err?.message || err}`);
+    if (process.env.SENTRY_DSN) Sentry.captureException(err);
+  });
+
+  client.on('close', () => {
+    logger.warn(`[Redis:${label}] Connection closed`);
+  });
+
+  client.on('end', () => {
+    logger.warn(`[Redis:${label}] Connection ended (no further reconnects)`);
+  });
+};
 
 // Simple in-memory fallback mimicking basic Redis operations for robust local dev
 class MockRedis {
   constructor() {
+    this.isMock = true;
     this.store = new Map();
   }
   
@@ -68,25 +125,27 @@ let redisClient = null;
 
 /**
  * Main initializer for standard cache operations.
+ * Reads REDIS_URL (Render Key Value standard) or falls back to REDIS_URI.
  */
 export const initRedis = () => {
-  if (process.env.REDIS_URI) {
+  const redisUrl = getRedisUrl();
+  const sourceVar = process.env.REDIS_URL ? 'REDIS_URL' : (process.env.REDIS_URI ? 'REDIS_URI' : null);
+
+  if (redisUrl) {
     try {
-      const client = new Redis(process.env.REDIS_URI);
-      client.on('connect', () => console.log('[Redis] Connected to Production Cache via ioredis'));
-      client.on('error', (err) => {
-        console.error('[Redis] Client Error', err.message);
-        if (process.env.SENTRY_DSN) Sentry.captureException(err);
-      });
+      logger.info(`[Redis] Initializing client from ${sourceVar} (${maskRedisUrl(redisUrl)})`);
+      const client = new Redis(redisUrl, createRedisOptions());
+      attachRedisListeners(client, 'Primary');
       redisClient = client;
       return;
     } catch (err) {
-      console.warn('[Redis] Connection failed. Falling back to in-memory store.', err.message);
+      logger.error(`[Redis] Initialization failed (${err.message}). Falling back to in-memory store.`);
+      if (process.env.SENTRY_DSN) Sentry.captureException(err);
     }
   } else {
-    console.warn('[Redis] No REDIS_URI provided. Using in-memory fallback for local development.');
+    logger.warn('[Redis] Neither REDIS_URL nor REDIS_URI is set. Using in-memory fallback.');
   }
-  
+
   redisClient = new MockRedis();
 };
 
@@ -101,11 +160,41 @@ export const getRedis = () => {
 };
 
 /**
+ * Returns whether the active Redis client is the in-memory mock fallback.
+ */
+export const isMockRedis = () => {
+  return !redisClient || Boolean(redisClient.isMock);
+};
+
+/**
+ * Returns current Redis connection metadata without throwing or blocking.
+ */
+export const getRedisStatus = () => {
+  if (isMockRedis()) {
+    return { mode: 'mock', status: 'mock', ready: false };
+  }
+  const status = redisClient.status || 'unknown';
+  return {
+    mode: 'redis',
+    status,
+    ready: status === 'ready'
+  };
+};
+
+/**
  * Returns a new Redis client specifically for Pub/Sub or scaling adapters.
  */
 export const createRedisClient = () => {
-  if (process.env.REDIS_URI) {
-    return new Redis(process.env.REDIS_URI);
+  const redisUrl = getRedisUrl();
+  if (redisUrl) {
+    try {
+      const client = new Redis(redisUrl, createRedisOptions());
+      attachRedisListeners(client, 'PubSub');
+      return client;
+    } catch (err) {
+      logger.error(`[Redis:PubSub] Initialization failed: ${err.message}`);
+      if (process.env.SENTRY_DSN) Sentry.captureException(err);
+    }
   }
   return new MockRedis();
 };

@@ -28,6 +28,7 @@ export const Auth = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [success, setSuccess] = useState(false);
 
@@ -46,46 +47,59 @@ export const Auth = () => {
   const handleRequestOtp = async (e) => {
     e.preventDefault();
     if (!/^\d{10}$/.test(mobile)) { setErrorMsg('Please enter a valid 10-digit mobile number'); return; }
-    setLoading(true); setErrorMsg('');
+    setLoading(true); setErrorMsg(''); setStatusMsg('');
     try {
-      const response = await authAPI.requestOtp(mobile);
-      setLoading(false); setOtpSent(true);
+      const response = await authAPI.requestOtp(mobile, {
+        onRetry: () => setStatusMsg('Server is waking up, please wait...')
+      });
+      setLoading(false); setStatusMsg(''); setOtpSent(true);
       if (response.data?.demoOtp) { setDemoOtp(response.data.demoOtp); speak(`Your OTP is ${response.data.demoOtp}`); }
-    } catch {
-      setLoading(false); setOtpSent(true);
-      // Only show hardcoded fallback OTP in development mode
-      if (import.meta.env.DEV) setDemoOtp('123456');
+    } catch (err) {
+      setLoading(false); setStatusMsg('');
+      const isTimeout = err.code === 'ECONNABORTED' || err.message?.toLowerCase().includes('timeout');
+      // Only show hardcoded fallback OTP in offline development mode
+      if (import.meta.env.DEV && !err.response && !isTimeout) {
+        setOtpSent(true);
+        setDemoOtp('123456');
+      } else {
+        setErrorMsg(err.friendlyMessage || 'Failed to send OTP. Please try again.');
+      }
     }
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     if (!/^\d{6}$/.test(otpVal)) { setErrorMsg('Please enter a 6-digit OTP'); return; }
-    setLoading(true); setErrorMsg('');
+    setLoading(true); setErrorMsg(''); setStatusMsg('');
     try {
-      const response = await authAPI.verifyOtp({ mobile, otp: otpVal, name: citizenName || undefined, aadhaar: aadhaar || undefined });
+      const response = await authAPI.verifyOtp(
+        { mobile, otp: otpVal, name: citizenName || undefined, aadhaar: aadhaar || undefined },
+        { onRetry: () => setStatusMsg('Server is waking up, please wait...') }
+      );
       const { token, user } = response.data;
       localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user));
-      setLoading(false); setSuccess(true);
+      setLoading(false); setStatusMsg(''); setSuccess(true);
       setTimeout(() => navigate('/citizen'), 1400);
     } catch (err) {
-      setLoading(false); setErrorMsg(err.friendlyMessage || 'OTP verification failed. Please retry.');
+      setLoading(false); setStatusMsg(''); setErrorMsg(err.friendlyMessage || 'OTP verification failed. Please retry.');
     }
   };
 
   const handleStaffLogin = async (e) => {
     e.preventDefault();
     if (!email || !password) { setErrorMsg('Please enter email and password'); return; }
-    setLoading(true); setErrorMsg('');
+    setLoading(true); setErrorMsg(''); setStatusMsg('');
     try {
       const payload = { email: email.trim(), password: password.trim() };
-      const response = await authAPI.staffLogin(payload);
+      const response = await authAPI.staffLogin(payload, {
+        onRetry: () => setStatusMsg('Server is waking up, please wait...')
+      });
       const { token, user } = response.data;
       localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user));
-      setLoading(false); setSuccess(true);
+      setLoading(false); setStatusMsg(''); setSuccess(true);
       setTimeout(() => navigate(user.role === 'admin' ? '/admin' : '/officer'), 1400);
     } catch (err) {
-      setLoading(false); setErrorMsg(err.friendlyMessage || 'Invalid credentials. Please check email and password.');
+      setLoading(false); setStatusMsg(''); setErrorMsg(err.friendlyMessage || 'Invalid credentials. Please check email and password.');
     }
   };
 
@@ -127,6 +141,14 @@ export const Auth = () => {
               </p>
             </div>
           </div>
+
+          {/* Wake-up / Retry Status */}
+          {statusMsg && (
+            <div className="flex items-start gap-2.5 p-3.5 mb-5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+              <span className="w-4 h-4 border-2 border-amber-600 border-t-transparent rounded-full animate-spin flex-shrink-0 mt-0.5" />
+              <span className="font-medium">{statusMsg}</span>
+            </div>
+          )}
 
           {/* Error */}
           {errorMsg && (

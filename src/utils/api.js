@@ -7,7 +7,7 @@ const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 const API = axios.create({
   baseURL: BASE_URL,
-  timeout: 15000  // 15s — accommodates Render free tier cold starts (can take 10-12s)
+  timeout: 60000  // 60s — accommodates Render free tier cold starts
 });
 
 // Attach JWT automatically
@@ -24,10 +24,23 @@ API.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor — maps HTTP errors to clean user-facing messages
+// Response interceptor — retries once on timeout and maps HTTP errors to clean user-facing messages
 API.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const config = error.config;
+    const isTimeout = error.code === 'ECONNABORTED' || error.message?.toLowerCase().includes('timeout');
+
+    // Automatically retry once on the first timeout (Render free tier cold-start wake-up)
+    if (isTimeout && config && !config._retry) {
+      config._retry = true;
+      if (typeof config.onRetry === 'function') {
+        config.onRetry(error);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return API(config);
+    }
+
     const status = error.response?.status;
 
     // 401 — session expired or invalid token → clear storage and redirect
@@ -36,7 +49,6 @@ API.interceptors.response.use(
     }
 
     // Map status codes to clean user-facing messages
-    const isTimeout = error.code === 'ECONNABORTED' || error.message?.includes('timeout');
     const friendlyMessage =
       isTimeout                               ? 'Request timed out. The server may be waking up — please try again in a moment.' :
       !error.response                         ? 'Unable to connect to SUVIDHA server. Please check your connection.' :
@@ -56,16 +68,16 @@ API.interceptors.response.use(
 // ---------------- AUTH API ----------------
 
 export const authAPI = {
-  requestOtp: async (mobile) => {
-    return await API.post('/auth/login', { mobile });
+  requestOtp: async (mobile, config = {}) => {
+    return await API.post('/auth/login', { mobile }, config);
   },
 
-  verifyOtp: async (payload) => {
-    return await API.post('/auth/verify-otp', payload);
+  verifyOtp: async (payload, config = {}) => {
+    return await API.post('/auth/verify-otp', payload, config);
   },
 
-  staffLogin: async (payload) => {
-    return await API.post('/auth/staff-login', payload);
+  staffLogin: async (payload, config = {}) => {
+    return await API.post('/auth/staff-login', payload, config);
   }
 };
 
