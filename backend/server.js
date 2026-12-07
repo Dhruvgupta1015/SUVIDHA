@@ -110,15 +110,13 @@ if (process.env.SENTRY_DSN) {
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
     integrations: [
-      new Sentry.Integrations.Http({ tracing: true }),
-      new Sentry.Integrations.Express({ app }),
+      Sentry.httpIntegration(),
+      Sentry.expressIntegration(),
       nodeProfilingIntegration(),
     ],
     tracesSampleRate: 1.0, //  Capture 100% of the transactions
     profilesSampleRate: 1.0,
   });
-  app.use(Sentry.Handlers.requestHandler());
-  app.use(Sentry.Handlers.tracingHandler());
   logger.info('[Sentry] Monitoring initialized successfully.');
 } else {
   logger.warn('[Sentry] SENTRY_DSN missing. APM disabled.');
@@ -310,7 +308,7 @@ app.use((req, res, next) => {
 
 // Global Error Handler Middleware
 if (process.env.SENTRY_DSN) {
-  app.use(Sentry.Handlers.errorHandler());
+  Sentry.setupExpressErrorHandler(app);
 }
 app.use((err, req, res, next) => {
   logger.error(`[Global Error]: ${err.message}`, { stack: err.stack, path: req.originalUrl });
